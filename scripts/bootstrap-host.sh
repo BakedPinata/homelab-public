@@ -161,8 +161,8 @@ OnUnitActiveSec=5min
 [Install]
 WantedBy=timers.target
 EOF
-echo "== UPS: NUT server for the EcoFlow RIVER 3 Plus (USB here), clean shutdown at 20% (docs/operations.md#ups)"
-# At 20% this host (primary) sets FSD: the NAS (DSM network UPS client of this host) enters Safe Mode,
+echo "== UPS: NUT server for the EcoFlow RIVER 3 Plus (USB here), clean shutdown at 10% (docs/operations.md#ups)"
+# At 10% this host (primary) sets FSD: the NAS (DSM network UPS client of this host) enters Safe Mode,
 # logs off, and this host shuts down. The River can't switch its outlets off (no killpower in NUT's
 # EcoFlow driver), so nothing sees power return: this host sets an RTC alarm before shutting down,
 # wakes every 15 minutes and powers off again while still on battery (homelab-ups-gate). Once mains is
@@ -188,7 +188,7 @@ maxretry = 3
   desc = "EcoFlow RIVER 3 Plus"
   # The River never raises low battery itself (NUT issue 3068): derive it from the charge
   ignorelb
-  override.battery.charge.low = 20
+  override.battery.charge.low = 10
 EOF
 cat > /etc/nut/upsd.conf <<'EOF'
 # Written by scripts/bootstrap-host.sh. LAN only: port 3493 isn't published to the internet.
@@ -251,9 +251,9 @@ cat > /usr/local/sbin/homelab-ups-event <<'EOF'
 # Called by upssched (as user nut) or homelab-ups-gate with one event (scripts/bootstrap-host.sh).
 umask 007
 case $1 in
-  onbatt) msg="On battery: mains lost. Everything keeps running; it shuts down at 20% battery unless mains returns." ;;
+  onbatt) msg="On battery: mains lost. Everything keeps running; it shuts down at 10% battery unless mains returns." ;;
   online) msg="Back on mains." ;;
-  lowbatt) msg="Battery at 20%: shutting down (the NAS enters Safe Mode, then this server powers off)." ;;
+  lowbatt) msg="Battery at 10%: shutting down (the NAS enters Safe Mode, then this server powers off)." ;;
   fsd) msg="Forced shutdown sent to the NAS." ;;
   shutdown) msg="Server shutdown started. It wakes every 15 minutes to check for mains." ;;
   boot-off) msg="Woke up still on battery: powering off again until the next check." ;;
