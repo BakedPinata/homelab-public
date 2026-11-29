@@ -176,6 +176,7 @@ cat > /etc/udev/rules.d/62-homelab-ups.rules <<'EOF'
 SUBSYSTEM=="usb", ATTR{idVendor}=="3746", ATTR{idProduct}=="ffff", MODE="0664", GROUP="nut"
 EOF
 udevadm control --reload; udevadm trigger --subsystem-match=usb --attr-match=idVendor=3746
+ups_conf_old=$(cat /etc/nut/ups.conf 2>/dev/null || true)
 cat > /etc/nut/ups.conf <<'EOF'
 # Written by scripts/bootstrap-host.sh
 maxretry = 3
@@ -315,6 +316,16 @@ systemctl enable nut-server nut-monitor homelab-ups-gate
 systemctl restart nut-driver-enumerator.service 2>/dev/null || true
 # Installing nut-server starts it on the package's empty config; it fails and hits systemd's start limit
 systemctl reset-failed nut-server nut-monitor 2>/dev/null || true
+# The driver reads ups.conf only when it starts (a live reload can't change battery.charge.low), and
+# the enumerator only notices added or removed UPSes. Never restart it on battery: upsmon would see the
+# UPS vanish and shut everything down.
+if [[ $(cat /etc/nut/ups.conf) != "$ups_conf_old" ]]; then
+  if upsc ups@localhost ups.status 2>/dev/null | grep -qw OB; then
+    echo "WARNING: ups.conf changed but the UPS is on battery. Back on mains: sudo systemctl restart nut-driver@ups"
+  else
+    systemctl restart nut-driver@ups
+  fi
+fi
 systemctl restart nut-server nut-monitor
 sleep 5
 upsc ups@localhost ups.status 2>/dev/null | grep -q . || echo "WARNING: can't read the River (USB cable, or: journalctl -u 'nut-driver@*')"
