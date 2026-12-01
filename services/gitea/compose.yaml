@@ -20,6 +20,9 @@ services:
       - GITEA__service__DISABLE_REGISTRATION=true   # accounts only by the admin
       - GITEA__service__REQUIRE_SIGNIN_VIEW=true    # nothing visible without signing in
       - GITEA__security__TWO_FACTOR_AUTH=enforced   # public: no web or API access without 2FA
+      # Web sign-in through Authentik (README#sign-in-with-authentik). Basic auth stays on: git over HTTPS sends tokens that way
+      - GITEA__oauth2_client__ENABLE_AUTO_REGISTRATION=false   # an Authentik login must link to an existing Gitea account
+      - GITEA__service__ENABLE_PASSWORD_SIGNIN_FORM=${GITEA_PASSWORD_SIGNIN:-true}   # false once linked: web login is Authentik only
       - GITEA__repository__DEFAULT_PRIVATE=private
       - GITEA__repository__ENABLE_PUSH_CREATE_USER=true   # `git push` to a new name creates a private repo
       - GITEA__security__REVERSE_PROXY_TRUSTED_PROXIES=172.16.0.0/12   # Traefik: log real client IPs

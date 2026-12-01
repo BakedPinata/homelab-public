@@ -34,7 +34,7 @@ Gates apply to public routes only; the LAN goes straight in. Which apps are gate
 
 **Give or remove app access:** **Applications → Applications → `<app>` → Policy / Group / User Bindings → Bind existing policy / group / user → Group**. Anyone in any bound group gets in. To remove access, delete the binding; to shut out one person, take them out of the group or **Deactivate** them on their page.
 - **An application with no bindings lets every signed-in user in.** Always bind at least one group or user (today every app does).
-- Authentik decides only for gated apps and apps signed in through Authentik (BookStack, Grimmory, Immich). Apps with their own login (Vaultwarden, Plex for Seerr) also need an account in that app. LAN visitors skip the gate.
+- Authentik decides only for gated apps and apps signed in through Authentik (BookStack, Grimmory, Immich, Gitea). Apps with their own login (Vaultwarden, Plex for Seerr) also need an account in that app. LAN visitors skip the gate.
 - Admin rights: keep **Superuser** (on a group's settings) to `akadmin`. Limited admin rights, such as only creating invitations, are roles (**Directory → Roles**); none are set up.
 
 **OAuth2 providers made in code** (`ak shell`, not the UI) start with no allowed grant types, and sign-in fails with "Invalid grant_type for provider" in the server log. Set `grant_types` (Immich: `authorization_code`, `refresh_token`); the UI ticks them all by default.

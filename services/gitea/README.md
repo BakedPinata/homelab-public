@@ -14,7 +14,21 @@ Private git hosting (your own small GitHub) at `https://git.<domain>`, with git 
    - Then `docker exec gitea mkdir -p /var/lib/gitea/git/repositories`. Gitea only makes it with the first repo; until then every SSH command prints "Unable to access repository path" and the first push-to-create fails.
 5. **2FA** (required: enforced, since Gitea is public; without it an account has no web or API access): avatar → **Settings → Security → Two-Factor Authentication**. Store the scratch code in Vaultwarden.
 6. **Duplicati** (UI, `nas-full` filters): add **Excludes folder** for `/source/appdata/gitea/db/` (live Postgres, dumped), `/source/appdata/gitea/app/indexers/` and `/source/appdata/gitea/app/queues/` (locked while Gitea runs, rebuilt if missing). See [services/duplicati](../duplicati/README.md#jobs).
-7. **Each computer** you'll use: git, then an SSH key or a token ([Using it](#once-per-computer)). Without a key in Gitea, SSH answers "Permission denied (publickey)".
+7. **Sign in with Authentik** ([below](#sign-in-with-authentik)).
+8. **Each computer** you'll use: git, then an SSH key or a token ([Using it](#once-per-computer)). Without a key in Gitea, SSH answers "Permission denied (publickey)".
+
+## Sign in with Authentik
+Web sign-in goes through Authentik (OpenID Connect, as in Authentik's Gitea integration guide), which does the 2FA. No Authentik gate in Traefik: git clients can't pass one. Git keeps its own sign-in: SSH key, or a token over HTTPS.
+1. **Authentik provider** (UI, like BookStack's): **Applications → New Application ▾ → with New Provider...**, OAuth2/OpenID, slug `gitea`, confidential client, redirect URI `https://git.<domain>/user/oauth2/authentik/callback` (strict), signing key `authentik Self-signed Certificate`. Bind your user or `service-admins` ([app access](../authentik/README.md#users-groups-and-app-access)). Copy the client ID and secret.
+2. **Gitea source:** **Site Administration → Identity & Access → Authentication Sources → Add Authentication Source** (LAN or Tailscale: `/-/admin` is internal):
+   - Type **OAuth2**, name `authentik` (it's in the redirect URI), provider **OpenID Connect**, client ID and secret from step 1 (Gitea keeps them in its database, not `.env`).
+   - Auto discovery URL `https://auth.<domain>/application/o/gitea/.well-known/openid-configuration`, additional scopes `email profile`.
+   - Icon URL `https://auth.<domain>/static/dist/assets/icons/icon.png`. Tick **Skip local 2FA**: Authentik already asked for a code.
+3. **Link your account:** signed in to Gitea, avatar → **Settings → Security → Linked Accounts** (or sign out, **Sign in with authentik**, then sign in with your Gitea password on the link page). Auto-registration is off, so an Authentik login never makes a second account.
+4. **Test** in a private window: **Sign in with authentik** lands in your account, without a Gitea code.
+5. **Hide the password form:** add `GITEA_PASSWORD_SIGNIN=false` to `.env` and `docker compose up -d --wait`. The web login is then Authentik only; tokens and SSH keep working.
+
+**Authentik down:** set `GITEA_PASSWORD_SIGNIN=true` in `.env` and `docker compose up -d --wait`. Your Gitea password and Gitea 2FA work as before.
 
 ## Using it
 Words you'll see: a **repository** (repo) is a project folder with its full history. Gitea keeps the main copy; you **clone** it to a computer, **commit** changes there (a saved snapshot with a message), **push** commits up to Gitea and **pull** other people's (or your other computer's) commits down. `origin` is git's name for the copy you cloned from. `main` is the default branch.
@@ -78,12 +92,12 @@ Sign-up is off. Avatar → **Site Administration → Identity & Access → User 
 ## Reach it from outside
 **Easiest: Tailscale.** With Tailscale on, the laptop and phone use AdGuard and the LAN route ([services/tailscale](../tailscale/README.md)), so `git.<domain>` and SSH on 2222 work exactly as at home. Nothing to change here.
 
-**Public (a computer without Tailscale):** HTTPS only, set up as in [Make an app public](../../docs/operations.md#make-an-app-public). Clone, pull and push with `https://git.<domain>/<user>/<repo>.git`, a token as the password. Gitea's own login with 2FA (R9), enforced (`TWO_FACTOR_AUTH=enforced`); no Authentik gate, because git clients can't pass one.
+**Public (a computer without Tailscale):** HTTPS only, set up as in [Make an app public](../../docs/operations.md#make-an-app-public). Clone, pull and push with `https://git.<domain>/<user>/<repo>.git`, a token as the password. Web sign-in through Authentik ([above](#sign-in-with-authentik)), with Gitea's 2FA enforced on its own login (R9); no Authentik gate, because git clients can't pass one.
 - `gitea-public` router (`public-chain@file`): everything except `/-/admin`, which stays internal.
 - CrowdSec bans for failed logins: the `LePresidente/gitea` collection and a `gitea` source in `services/traefik/config/crowdsec-acquis.yaml` (Gitea logs real client IPs: `REVERSE_PROXY_TRUSTED_PROXIES`). Check: one wrong password, then `docker exec crowdsec cscli metrics show acquisition` shows Gitea lines parsed.
 - Back to internal: [Make an app internal](../../docs/operations.md#make-an-app-internal), and drop the 2FA requirement only if you want to.
 
-Leave SSH home: from the internet it needs its own UX7 forward (WAN 2222 → `192.168.10.103:2222`) that goes straight to Gitea, past Traefik and CrowdSec. HTTPS with a token does the same job. Single sign-on through Authentik (like BookStack) is possible later: an OAuth2 provider in Authentik, then Gitea's **Site Administration → Identity & Access → Authentication Sources**.
+Leave SSH home: from the internet it needs its own UX7 forward (WAN 2222 → `192.168.10.103:2222`) that goes straight to Gitea, past Traefik and CrowdSec. HTTPS with a token does the same job.
 
 ## Data and backups
 - `/srv/appdata/gitea/app`: repositories (`git/repositories/<user>/<repo>.git`, plain bare git repos), attachments, LFS files, the SSH host key. Owned by uid 1000. Backed up by Duplicati `nas-full`, except `indexers/` (search index, rebuilt from the database at start) and `queues/` (pending background tasks).
