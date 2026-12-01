@@ -51,7 +51,7 @@ services:
     restart: unless-stopped
     environment:
       - TZ=${TZ}
-      - COLLECTIONS=crowdsecurity/traefik crowdsecurity/home-assistant Dominic-Wagner/vaultwarden
+      - COLLECTIONS=crowdsecurity/traefik crowdsecurity/home-assistant Dominic-Wagner/vaultwarden LePresidente/gitea
       - BOUNCER_KEY_traefik=${CROWDSEC_BOUNCER_KEY}
     depends_on:
       crowdsec-socket-proxy:   # CrowdSec exits at start if a Docker log source is unreachable

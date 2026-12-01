@@ -1,6 +1,6 @@
 # Gitea
 
-Private git hosting (your own small GitHub) at `https://git.<domain>`, with git over SSH on port `GITEA_SSH_PORT` (2222). Internal: LAN and Tailscale. Own Postgres. Nobody can sign up and nothing is visible without signing in; new repositories are private.
+Private git hosting (your own small GitHub) at `https://git.<domain>`, with git over SSH on port `GITEA_SSH_PORT` (2222). Public over HTTPS (admin pages internal); SSH on LAN and Tailscale only. Own Postgres. Nobody can sign up and nothing is visible without signing in; new repositories are private.
 
 ## Setup (once)
 1. **`.env`:** copy `.env.sample` and fill it in (database password).
@@ -12,7 +12,7 @@ Private git hosting (your own small GitHub) at `https://git.<domain>`, with git 
    - **Optional Settings → Administrator Account Settings:** pick a username (`admin` is reserved), email and password. Store them in Vaultwarden.
    - **Install Gitea.** You're signed in. It writes `app.ini`, including `SECRET_KEY` ([Data](#data-and-backups)).
    - Then `docker exec gitea mkdir -p /var/lib/gitea/git/repositories`. Gitea only makes it with the first repo; until then every SSH command prints "Unable to access repository path" and the first push-to-create fails.
-5. **2FA** (optional while internal, required to go public): avatar → **Settings → Security → Two-Factor Authentication**. Store the scratch code in Vaultwarden.
+5. **2FA** (required: enforced, since Gitea is public; without it an account has no web or API access): avatar → **Settings → Security → Two-Factor Authentication**. Store the scratch code in Vaultwarden.
 6. **Duplicati** (UI, `nas-full` filters): add **Excludes folder** for `/source/appdata/gitea/db/` (live Postgres, dumped), `/source/appdata/gitea/app/indexers/` and `/source/appdata/gitea/app/queues/` (locked while Gitea runs, rebuilt if missing). See [services/duplicati](../duplicati/README.md#jobs).
 7. **Each computer** you'll use: git, then an SSH key or a token ([Using it](#once-per-computer)). Without a key in Gitea, SSH answers "Permission denied (publickey)".
 
@@ -36,7 +36,7 @@ The SSH user is always `git`: Gitea knows who you are from the key. SSH addresse
 1. Gitea → avatar → **Settings → Applications → Generate New Token**: name it after the computer, set **repository** to **Read and Write** (the rest No Access), **Generate Token**. Copy it now: it's shown once.
 2. The first time git asks: username = your Gitea username, password = the token. Git Credential Manager (Windows, macOS) stores it. Linux: `git config --global credential.helper store` saves it in `~/.git-credentials` in plain text (fine on your own machine).
 
-HTTPS addresses look like `https://git.<domain>/<user>/<repo>.git`. Your Gitea password also works there until 2FA is on; a token is better because you can revoke one computer's without changing anything else (same page → **Delete**).
+HTTPS addresses look like `https://git.<domain>/<user>/<repo>.git`. With 2FA on, git over HTTPS takes only a token, never your password; that's good, because you can revoke one computer's without changing anything else (same page → **Delete**).
 
 ### Make a new repository
 **Starting from nothing:** **+** (top right) → **New Repository**. Give it a name, tick **Initialize Repository** (adds a README, and a `.gitignore` for the language you pick), **Create Repository**. Then on your computer:
@@ -78,16 +78,10 @@ Sign-up is off. Avatar → **Site Administration → Identity & Access → User 
 ## Reach it from outside
 **Easiest: Tailscale.** With Tailscale on, the laptop and phone use AdGuard and the LAN route ([services/tailscale](../tailscale/README.md)), so `git.<domain>` and SSH on 2222 work exactly as at home. Nothing to change here.
 
-**Public (a computer without Tailscale):** HTTPS only, following [Make an app public](../../docs/operations.md#make-an-app-public). Gitea's own login with 2FA (R9); no Authentik gate, because git clients can't pass one.
-1. Every account enrols 2FA (setup step 5). Then add `GITEA__security__TWO_FACTOR_AUTH=enforced` to `compose.yaml`: accounts without 2FA lose web and API access. With 2FA on, git over HTTPS takes tokens only, not passwords.
-2. Add the public router; the admin pages stay internal:
-   ```yaml
-      - traefik.http.routers.gitea-public.rule=Host(`git.${DOMAIN}`) && !PathPrefix(`/-/admin`)
-      - traefik.http.routers.gitea-public.entrypoints=public
-      - traefik.http.routers.gitea-public.middlewares=public-chain@file
-   ```
-3. CrowdSec bans for failed logins (Gitea logs real client IPs: `REVERSE_PROXY_TRUSTED_PROXIES`): in `services/traefik/compose.yaml` add `LePresidente/gitea` to `COLLECTIONS`, and in `services/traefik/config/crowdsec-acquis.yaml` a source like Vaultwarden's with `container_name: [gitea]` and `type: gitea`. Check after deploying: one wrong password, then `docker exec crowdsec cscli metrics show acquisition` shows Gitea lines parsed.
-4. `docs/access.md`: change the row to Public. Deploy, then test from a phone on mobile data with Wi-Fi and Tailscale off.
+**Public (a computer without Tailscale):** HTTPS only, set up as in [Make an app public](../../docs/operations.md#make-an-app-public). Clone, pull and push with `https://git.<domain>/<user>/<repo>.git`, a token as the password. Gitea's own login with 2FA (R9), enforced (`TWO_FACTOR_AUTH=enforced`); no Authentik gate, because git clients can't pass one.
+- `gitea-public` router (`public-chain@file`): everything except `/-/admin`, which stays internal.
+- CrowdSec bans for failed logins: the `LePresidente/gitea` collection and a `gitea` source in `services/traefik/config/crowdsec-acquis.yaml` (Gitea logs real client IPs: `REVERSE_PROXY_TRUSTED_PROXIES`). Check: one wrong password, then `docker exec crowdsec cscli metrics show acquisition` shows Gitea lines parsed.
+- Back to internal: [Make an app internal](../../docs/operations.md#make-an-app-internal), and drop the 2FA requirement only if you want to.
 
 Leave SSH home: from the internet it needs its own UX7 forward (WAN 2222 → `192.168.10.103:2222`) that goes straight to Gitea, past Traefik and CrowdSec. HTTPS with a token does the same job. Single sign-on through Authentik (like BookStack) is possible later: an OAuth2 provider in Authentik, then Gitea's **Site Administration → Identity & Access → Authentication Sources**.
 
@@ -115,4 +109,4 @@ Renovate opens a PR for each new `gitea/gitea` version; it waits for you. Read t
   ```
 - **"Permission denied (publickey)":** that computer's key isn't in Gitea, or ssh offers another one. `ssh -vT -p 2222 git@git.<domain>` shows which keys it tries.
 - **"REMOTE HOST IDENTIFICATION HAS CHANGED"** after a rebuild without the old `app` folder (new host key): `ssh-keygen -R "[git.<domain>]:2222"`, then connect again. A normal restore keeps the key.
-- **Off the LAN without Tailscale**, `git.<domain>` reaches the public entrypoint, which answers 404 while Gitea is internal.
+- **Off the LAN without Tailscale**, SSH on 2222 doesn't answer: use HTTPS with a token. `/-/admin` gives 404 there too.

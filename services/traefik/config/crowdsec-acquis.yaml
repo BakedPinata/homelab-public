@@ -19,3 +19,10 @@ container_name:
   - homeassistant
 labels:
   type: home-assistant
+---
+source: docker
+docker_host: tcp://crowdsec-socket-proxy:2375
+container_name:
+  - gitea
+labels:
+  type: gitea

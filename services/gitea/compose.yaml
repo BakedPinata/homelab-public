@@ -19,6 +19,7 @@ services:
       - GITEA__server__SSH_LISTEN_PORT=2222
       - GITEA__service__DISABLE_REGISTRATION=true   # accounts only by the admin
       - GITEA__service__REQUIRE_SIGNIN_VIEW=true    # nothing visible without signing in
+      - GITEA__security__TWO_FACTOR_AUTH=enforced   # public: no web or API access without 2FA
       - GITEA__repository__DEFAULT_PRIVATE=private
       - GITEA__repository__ENABLE_PUSH_CREATE_USER=true   # `git push` to a new name creates a private repo
       - GITEA__security__REVERSE_PROXY_TRUSTED_PROXIES=172.16.0.0/12   # Traefik: log real client IPs
@@ -42,7 +43,10 @@ services:
       - traefik.enable=true
       - traefik.http.routers.gitea.rule=Host(`git.${DOMAIN}`)
       - traefik.http.routers.gitea.entrypoints=internal
-      # Internal only. Going public: README
+      # Public over HTTPS (git with tokens); admin pages internal. README#reach-it-from-outside
+      - traefik.http.routers.gitea-public.rule=Host(`git.${DOMAIN}`) && !PathPrefix(`/-/admin`)
+      - traefik.http.routers.gitea-public.entrypoints=public
+      - traefik.http.routers.gitea-public.middlewares=public-chain@file
       - traefik.http.services.gitea.loadbalancer.server.port=3000
     networks:
       - default   # internet: migrating or mirroring repos from GitHub
