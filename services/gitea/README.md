@@ -1,6 +1,6 @@
 # Gitea
 
-Private git hosting (your own small GitHub) at `https://git.<domain>`, with git over SSH on port `GITEA_SSH_PORT` (2222). Public over HTTPS (admin pages internal); SSH on LAN and Tailscale only. Own Postgres. Nobody can sign up and nothing is visible without signing in; new repositories are private.
+Private git hosting (your own small GitHub) at `https://git.<domain>`, with git over SSH on port `GITEA_SSH_PORT` (2222). Public over HTTPS (admin pages internal); SSH on LAN and Tailscale only. Own Postgres. Sign-up only through Authentik (its `gitea` application's bindings decide who) and nothing is visible without signing in; new repositories are private.
 
 ## Setup (once)
 1. **`.env`:** copy `.env.sample` and fill it in (database password).
@@ -24,7 +24,7 @@ Web sign-in goes through Authentik (OpenID Connect, as in Authentik's Gitea inte
    - Type **OAuth2**, name `authentik` (it's in the redirect URI), provider **OpenID Connect**, client ID and secret from step 1 (Gitea keeps them in its database, not `.env`).
    - Auto discovery URL `https://auth.<domain>/application/o/gitea/.well-known/openid-configuration`, additional scopes `email profile`.
    - Icon URL `https://auth.<domain>/static/dist/assets/icons/icon.png`. Tick **Skip local 2FA**: Authentik already asked for a code.
-3. **Link your account:** signed in to Gitea, avatar → **Settings → Security → Linked Accounts** (or sign out, **Sign in with authentik**, then sign in with your Gitea password on the link page). Auto-registration is off, so an Authentik login never makes a second account.
+3. **Link your account:** signed in to Gitea, avatar → **Settings → Security → Linked Accounts** (or sign out, **Sign in with authentik**, then sign in with your Gitea password on the link page). Link before your first Authentik sign-in if the usernames differ, or that sign-in makes a second account.
 4. **Test** in a private window: **Sign in with authentik** lands in your account, without a Gitea code.
 5. **Hide the password form:** add `GITEA_PASSWORD_SIGNIN=false` to `.env` and `docker compose up -d --wait`. The web login is then Authentik only; tokens and SSH keep working.
 
@@ -87,7 +87,10 @@ Trying something out: `git switch -c try-idea` makes a branch, `git push -u orig
 **+** → **New Migration** → **GitHub**: the repo URL, and for a private repo a GitHub token (fine-grained, that repo, Contents read-only). Tick **This repository will be a mirror** to keep pulling from GitHub on a schedule; leave it off for a one-time move. Then point your clone at the new home: `git remote set-url origin <Gitea address>`.
 
 ### Other people
-Sign-up is off. Avatar → **Site Administration → Identity & Access → User Accounts → Create User Account**. Share a repo with them: the repo → **Settings → Collaborators**.
+Through Authentik, like BookStack: bind their group (or them) to the `gitea` application ([app access](../authentik/README.md#users-groups-and-app-access)); their first **Sign in with authentik** creates their Gitea account, same username, no repos. Gitea's own sign-up form stays off. Remove someone: delete the binding (or their Authentik account), then in Gitea **Site Administration → User Accounts → Edit → Disable sign-in**, or delete the account; their tokens keep working for git until you do.
+- They have no Gitea password: git over HTTPS takes a token they make themselves ([Sign in with HTTPS and a token](#sign-in-with-https-and-a-token)). SSH is LAN and Tailscale only.
+- Their repos are private; they see yours only once you share one: the repo → **Settings → Collaborators**.
+- Read-only users: tick **Restricted** on their account (they see only repos shared with them, no public or internal ones).
 
 ## Reach it from outside
 **Easiest: Tailscale.** With Tailscale on, the laptop and phone use AdGuard and the LAN route ([services/tailscale](../tailscale/README.md)), so `git.<domain>` and SSH on 2222 work exactly as at home. Nothing to change here.
