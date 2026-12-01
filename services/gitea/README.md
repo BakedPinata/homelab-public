@@ -12,7 +12,7 @@ Private git hosting (your own small GitHub) at `https://git.<domain>`, with git 
    - **Optional Settings → Administrator Account Settings:** pick a username (`admin` is reserved), email and password. Store them in Vaultwarden.
    - **Install Gitea.** You're signed in. It writes `app.ini`, including `SECRET_KEY` ([Data](#data-and-backups)).
    - Then `docker exec gitea mkdir -p /var/lib/gitea/git/repositories`. Gitea only makes it with the first repo; until then every SSH command prints "Unable to access repository path" and the first push-to-create fails.
-5. **2FA** (required: enforced, since Gitea is public; without it an account has no web or API access): avatar → **Settings → Security → Two-Factor Authentication**. Store the scratch code in Vaultwarden.
+5. **2FA on the local admin account** (keep it: it guards the password-form fallback; everyone else gets 2FA from Authentik): avatar → **Settings → Security → Two-Factor Authentication**. Store the scratch code in Vaultwarden.
 6. **Duplicati** (UI, `nas-full` filters): add **Excludes folder** for `/source/appdata/gitea/db/` (live Postgres, dumped), `/source/appdata/gitea/app/indexers/` and `/source/appdata/gitea/app/queues/` (locked while Gitea runs, rebuilt if missing). See [services/duplicati](../duplicati/README.md#jobs).
 7. **Sign in with Authentik** ([below](#sign-in-with-authentik)).
 8. **Each computer** you'll use: git, then an SSH key or a token ([Using it](#once-per-computer)). Without a key in Gitea, SSH answers "Permission denied (publickey)".
@@ -95,10 +95,10 @@ Through Authentik, like BookStack: bind their group (or them) to the `gitea` app
 ## Reach it from outside
 **Easiest: Tailscale.** With Tailscale on, the laptop and phone use AdGuard and the LAN route ([services/tailscale](../tailscale/README.md)), so `git.<domain>` and SSH on 2222 work exactly as at home. Nothing to change here.
 
-**Public (a computer without Tailscale):** HTTPS only, set up as in [Make an app public](../../docs/operations.md#make-an-app-public). Clone, pull and push with `https://git.<domain>/<user>/<repo>.git`, a token as the password. Web sign-in through Authentik ([above](#sign-in-with-authentik)), with Gitea's 2FA enforced on its own login (R9); no Authentik gate, because git clients can't pass one.
+**Public (a computer without Tailscale):** HTTPS only, set up as in [Make an app public](../../docs/operations.md#make-an-app-public). Clone, pull and push with `https://git.<domain>/<user>/<repo>.git`, a token as the password. Web sign-in through Authentik ([above](#sign-in-with-authentik)), whose 2FA covers it (R9); Gitea doesn't enforce its own, or every Authentik user would need a second code. Make accounts only through Authentik: one made in Gitea's admin pages has a password and maybe no 2FA; no Authentik gate, because git clients can't pass one.
 - `gitea-public` router (`public-chain@file`): everything except `/-/admin`, which stays internal.
 - CrowdSec bans for failed logins: the `LePresidente/gitea` collection and a `gitea` source in `services/traefik/config/crowdsec-acquis.yaml` (Gitea logs real client IPs: `REVERSE_PROXY_TRUSTED_PROXIES`). Check: one wrong password, then `docker exec crowdsec cscli metrics show acquisition` shows Gitea lines parsed.
-- Back to internal: [Make an app internal](../../docs/operations.md#make-an-app-internal), and drop the 2FA requirement only if you want to.
+- Back to internal: [Make an app internal](../../docs/operations.md#make-an-app-internal).
 
 Leave SSH home: from the internet it needs its own UX7 forward (WAN 2222 → `192.168.10.103:2222`) that goes straight to Gitea, past Traefik and CrowdSec. HTTPS with a token does the same job.
 

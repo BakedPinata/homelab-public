@@ -20,8 +20,7 @@ services:
       - GITEA__service__DISABLE_REGISTRATION=false
       - GITEA__service__ALLOW_ONLY_EXTERNAL_REGISTRATION=true   # sign-up only through Authentik; who can is its app binding
       - GITEA__service__REQUIRE_SIGNIN_VIEW=true    # nothing visible without signing in
-      - GITEA__security__TWO_FACTOR_AUTH=enforced   # public: no web or API access without 2FA
-      # Web sign-in through Authentik (README#sign-in-with-authentik). Basic auth stays on: git over HTTPS sends tokens that way
+      # Web sign-in through Authentik, which does the 2FA (README#sign-in-with-authentik). Basic auth stays on: git over HTTPS sends tokens that way
       - GITEA__oauth2_client__ENABLE_AUTO_REGISTRATION=true   # first Authentik sign-in creates the account (username = Authentik's)
       - GITEA__oauth2_client__ACCOUNT_LINKING=login   # a clash with an existing username or email asks for that account's password; never auto (Authentik users can change their email)
       - GITEA__service__ENABLE_PASSWORD_SIGNIN_FORM=${GITEA_PASSWORD_SIGNIN:-true}   # false once linked: web login is Authentik only
