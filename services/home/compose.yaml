@@ -23,7 +23,7 @@ services:
       - default
 
   zigbee2mqtt:
-    image: koenkk/zigbee2mqtt:2.14.3
+    image: koenkk/zigbee2mqtt:2.14.4
     container_name: zigbee2mqtt
     restart: unless-stopped
     environment:
