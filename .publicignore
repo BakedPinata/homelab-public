@@ -4,3 +4,4 @@ CLAUDE.md
 .claude/
 .github/workflows/deploy.yaml
 .github/workflows/publish-public.yaml
+docs/agents/
