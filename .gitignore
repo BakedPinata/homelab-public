@@ -7,3 +7,6 @@ out/
 
 # Personal Claude Code overrides
 .claude/settings.local.json
+
+# Claude Code agent worktrees (temporary)
+.claude/worktrees/
