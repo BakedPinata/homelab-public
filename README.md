@@ -46,9 +46,9 @@ Every app is reachable on the LAN and over Tailscale. Only the ones with a publi
 | `services/<name>/` | One folder per service: `compose.yaml`, `.env.sample`, `README.md` |
 | `nas/<name>/` | Stacks that run on the NAS, deployed through Portainer |
 | `docs/access.md` | Every web address: where it runs, who reaches it, how they log in |
-| `docs/network.md` | VLANs, fixed addresses, server ports, NAS shares |
+| `docs/network.md` | VLANs, fixed addresses, server ports, NAS shares, outage logs |
 | `docs/operations.md` | How the internet reaches Traefik; making an app public or internal; deploys and the runner; updates; alerts; the UPS; the public repo |
-| `scripts/bootstrap-host.sh` | Prepares a fresh Ubuntu host (packages, folders, NAS mounts and the wait for them, Docker address pool, timers, UPS shutdown) |
+| `scripts/bootstrap-host.sh` | Prepares a fresh Ubuntu host (packages, folders, NAS mounts and the wait for them, Docker address pool, timers, UPS shutdown, syslog from the UniFi gear) |
 | `scripts/check-env.sh` | Checks every `.env` has the keys its `.env.sample` lists |
 | `scripts/deploy.sh` | Deploys the stacks changed since the last good deploy, rolls back if unhealthy. The `deploy` workflow runs it after `validate` ([docs/operations.md](docs/operations.md#deploys)) |
 | `.publicignore` | Files left out of the public copy of this repo. `scripts/publish-public.sh` builds the copy, `scripts/import-pr.sh` brings public PRs in ([docs/operations.md](docs/operations.md#public-repo)) |
@@ -57,6 +57,7 @@ Every app is reachable on the LAN and over Tailscale. Only the ones with a publi
 | `docs/disaster-recovery.template.md` | The recovery pack: `scripts/make-dr-pdf.sh` fills it from every `.env` and `dr.env` (keys in `dr.env.sample`) and renders a PDF into `out/` |
 | `scripts/backup-db.sh` | Dumps every database container (nightly, or on demand) |
 | `scripts/notify.sh` | Emails the owner when a timer fails, or for the watchdog |
+| `scripts/netprobe.sh` | Every minute: logs when the UX7, NAS or internet stops or starts answering ([docs/network.md](docs/network.md#outage-logs)) |
 | `scripts/watchdog.sh` | Every 5 minutes: emails when a NAS share, container, disk or the UPS has a problem, and when it's fixed, and passes on UPS events ([docs/operations.md](docs/operations.md#alerts)) |
 | `/srv/backups/db/<container>/` | Database dumps, kept 14 days. `latest.sql.gz` is the newest. |
 | `/srv/appdata/<name>/` | Container data on the server. Outside git, backed up. |

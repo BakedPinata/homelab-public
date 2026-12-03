@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Log where the network breaks, to diagnose outages (2026-12-01 and 12-03: the UX7 hung until power-cycled).
+# Checks the UX7 (ping and its web UI), the NAS (the LAN without the router) and the internet by IP
+# (no DNS needed). Writes one line to the journal only when something changes.
+# Run every minute by homelab-netprobe.timer (bootstrap-host.sh). Read: journalctl -t netprobe
+set -uo pipefail
+GW=${GW:-192.168.10.1} NAS=${NAS:-192.168.10.7}
+state=${RUNTIME_DIRECTORY:-/run/homelab-netprobe}/last   # the last state logged
+
+up() { if "$@" >/dev/null 2>&1; then echo up; else echo DOWN; fi; }
+internet() { ping -c1 -W3 1.1.1.1 || ping -c1 -W3 8.8.8.8; }
+
+now="ux7-ping=$(up ping -c1 -W2 "$GW") ux7-ui=$(up curl -sk -m5 -o /dev/null "https://$GW")"
+now+=" nas=$(up ping -c1 -W2 "$NAS") internet=$(up internet)"
+if [[ $now != "$(cat "$state" 2>/dev/null)" ]]; then
+  logger -t netprobe "$now"
+  echo "$now" > "$state"
+fi

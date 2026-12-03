@@ -53,3 +53,10 @@ Mounted by `scripts/bootstrap-host.sh` (`/etc/fstab`, `_netdev,nofail`, credenti
 
 Mount one by hand (to test, or on another Linux box): `sudo mount -t cifs //192.168.10.7/<share> /media/<dir> -o credentials=$HOME/.smbcredentials,uid=$(id -u),gid=$(id -g),vers=3.0`.
 
+## Outage logs
+The UX7 has hung twice, needing a power cycle (2026-12-01 19:44, 2026-12-03 15:57). Both times Home Assistant's UniFi integration lost the UX7 itself, with its CPU, memory and temperature normal just before. Two logs, installed by `scripts/bootstrap-host.sh`, show where the next outage starts:
+
+- **`journalctl -t netprobe`:** `scripts/netprobe.sh` runs every minute and logs a line when anything changes: UX7 ping, UX7 web UI, NAS ping (the LAN without the router), internet ping by IP. `ux7-ping=DOWN nas=up` means the router hung; `ux7-ping=up internet=DOWN` means the WAN or the ISP.
+- **`/var/log/remote/<ip>.log`:** syslog from the UniFi gear (UDP 514, LAN senders only, kept 30 days). The UX7 keeps its own logs in RAM, so a power cycle wipes them; these copies survive. Set up in UniFi (once): Settings, search for "syslog" (Activity Logging / SIEM server), server `192.168.10.103`, port `514`, include device and debug logs.
+
+Other places that already show an outage: `journalctl -u NetworkManager | grep "state is now"` (`CONNECTED_SITE` = internet lost) and the `sensor.unifi_express_7_*` history in Home Assistant (`unavailable` = UX7 unreachable).

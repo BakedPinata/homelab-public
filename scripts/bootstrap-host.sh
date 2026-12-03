@@ -161,6 +161,60 @@ OnUnitActiveSec=5min
 [Install]
 WantedBy=timers.target
 EOF
+echo "== Network outage log (scripts/netprobe.sh every minute, syslog from the UniFi gear; docs/network.md#outage-logs)"
+cat > /etc/systemd/system/homelab-netprobe.service <<EOF
+[Unit]
+Description=Log changes in reachability of the UX7, NAS and internet
+
+[Service]
+Type=oneshot
+User=$OWNER
+RuntimeDirectory=homelab-netprobe
+RuntimeDirectoryPreserve=yes
+ExecStart=$REPO/scripts/netprobe.sh
+EOF
+cat > /etc/systemd/system/homelab-netprobe.timer <<EOF
+[Unit]
+Description=Network probe every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
+EOF
+# The UX7 keeps its logs in RAM, so a power cycle wipes them: UniFi sends them here instead.
+# One file per device; LAN senders only. Port 514 isn't forwarded from the internet.
+install -d -o syslog -g adm -m 0750 /var/log/remote
+cat > /etc/rsyslog.d/10-homelab-remote.conf <<'EOF'
+# Written by scripts/bootstrap-host.sh
+module(load="imudp")
+input(type="imudp" port="514" ruleset="homelab-remote")
+template(name="homelab-remote-file" type="string" string="/var/log/remote/%FROMHOST-IP%.log")
+ruleset(name="homelab-remote") {
+  if $fromhost-ip startswith "192.168.10." then {
+    action(type="omfile" dynaFile="homelab-remote-file" fileGroup="adm" fileCreateMode="0640")
+  }
+}
+EOF
+cat > /etc/logrotate.d/homelab-remote <<EOF
+/var/log/remote/*.log {
+  su syslog adm
+  daily
+  rotate 30
+  maxsize 200M
+  compress
+  delaycompress
+  missingok
+  notifempty
+  postrotate
+    /usr/lib/rsyslog/rsyslog-rotate
+  endscript
+}
+EOF
+rsyslogd -N1 >/dev/null && systemctl restart rsyslog
 echo "== UPS: NUT server for the EcoFlow RIVER 3 Plus (USB here), clean shutdown at 10% (docs/operations.md#ups)"
 # At 10% this host (primary) sets FSD: the NAS (DSM network UPS client of this host) enters Safe Mode,
 # logs off, and this host shuts down. The River can't switch its outlets off (no killpower in NUT's
@@ -332,6 +386,6 @@ upsc ups@localhost ups.status 2>/dev/null | grep -q . || echo "WARNING: can't re
 [[ -n $nas_mac ]] || echo "WARNING: NAS MAC not found, so no wake-on-LAN at boot (edit /etc/default/homelab-ups)"
 
 systemctl daemon-reload
-systemctl enable --now homelab-backup-db.timer homelab-watchdog.timer
+systemctl enable --now homelab-backup-db.timer homelab-watchdog.timer homelab-netprobe.timer
 
 echo "Done. Log out and back in if you were just added to the docker group."
