@@ -39,6 +39,7 @@ Published on `192.168.10.103`; everything else is only reachable through Traefik
 | 9001 | Portainer agent (the NAS's Portainer connects in) |
 | 3493 | NUT UPS server: the NAS and Home Assistant read the UPS ([UPS](operations.md#ups)) |
 | 2222 | Gitea git over SSH (`services/gitea`) |
+| 21115–21117, 21116/udp | RustDesk server: ID and relay (`services/rustdesk`) |
 
 ## NAS shares
 Mounted by `scripts/bootstrap-host.sh` (`/etc/fstab`, `_netdev,nofail`, credentials in `~/.smbcredentials`). Docker waits for the mounts but still starts without them.

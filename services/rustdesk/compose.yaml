@@ -1,0 +1,24 @@
+# RustDesk server: ID/rendezvous (hbbs) and relay (hbbr) in one container (s6 image).
+# Not HTTP, so no Traefik: clients connect to the published ports. LAN and Tailscale only, never port-forwarded.
+services:
+  rustdesk:
+    image: rustdesk/rustdesk-server-s6:1.1.16
+    container_name: rustdesk
+    restart: unless-stopped
+    environment:
+      - TZ=${TZ}
+      - RELAY=${RUSTDESK_HOST}   # relay address hbbs hands to clients
+      - ENCRYPTED_ONLY=1         # only clients that have this server's public key may use it
+    volumes:
+      - ${APPDATA}/rustdesk:/data   # id_ed25519(.pub): the server key; db_v2.sqlite3: peer IDs (rebuilt as clients check in)
+    ports:
+      - 21115:21115       # hbbs: NAT type test
+      - 21116:21116       # hbbs: ID registration and heartbeat
+      - 21116:21116/udp   # hbbs: ID registration, hole punching
+      - 21117:21117       # hbbr: relay
+    healthcheck:
+      test: ["CMD", "/usr/bin/healthcheck.sh"]   # the image's own: s6 reports hbbs and hbbr up
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
