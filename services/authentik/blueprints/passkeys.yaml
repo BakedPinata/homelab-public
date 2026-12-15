@@ -1,0 +1,64 @@
+# Passkey sign-in: the username box offers saved passkeys (browser autofill), and a passkey
+# sign-in skips the password and MFA steps (the default flow's own policies do that).
+# Passwords still work. Adds to the default objects; the default blueprints don't set these
+# fields, so neither overwrites the other. Edits made in the UI to these fields are overwritten.
+version: 1
+metadata:
+  name: Homelab - Passkeys
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Authentication flow
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - WebAuthn MFA setup flow
+  # Enrolment: passkeys must be discoverable (autofill needs them) and ask for PIN or biometrics,
+  # since they replace the password and the second factor.
+  - model: authentik_stages_authenticator_webauthn.authenticatorwebauthnstage
+    identifiers:
+      name: default-authenticator-webauthn-setup
+    attrs:
+      resident_key_requirement: required
+      user_verification: required
+  # Checks the passkey picked from autofill
+  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    id: passkey-validation
+    identifiers:
+      name: passkey-validation
+    attrs:
+      device_classes:
+        - webauthn
+      webauthn_user_verification: required
+      not_configured_action: deny
+  # "Sign in with a passkey" link under the username box. A plain passkey prompt: works on
+  # phones where autofill doesn't (e.g. Bitwarden in Brave on mobile).
+  - model: authentik_flows.flow
+    id: passkey-flow
+    identifiers:
+      slug: passkey-login
+    attrs:
+      name: passkey-login
+      title: Sign in with a passkey
+      designation: authentication
+      authentication: none
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf passkey-flow
+      stage: !KeyOf passkey-validation
+      order: 10
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf passkey-flow
+      stage: !Find [authentik_stages_user_login.userloginstage, [name, default-authentication-login]]
+      order: 100
+  - model: authentik_stages_identification.identificationstage
+    identifiers:
+      name: default-authentication-identification
+    attrs:
+      user_fields:   # same as the default; the stage won't validate without it
+        - email
+        - username
+      passwordless_flow: !KeyOf passkey-flow
+      webauthn_stage: !KeyOf passkey-validation

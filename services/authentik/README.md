@@ -19,7 +19,7 @@ Gates apply to public routes only; the LAN goes straight in. Which apps are gate
 
 ## Users, groups and app access
 - **Group:** a set of users. Groups are what you grant apps to. A group needs no blueprint.
-- **Blueprint:** Authentik settings kept as YAML in `blueprints/` (in git). The worker applies a file as soon as it is created or saved, and re-checks every hour; edits made in the UI to those objects are overwritten. Here blueprints only hold the invitation sign-up flows (one per group, plus `noaccess-enrollment` with no group) and their sign-up email. A sign-up flow puts new users into one fixed group, so each group you want to *invite* people into has its own small file (`invitation-<group>.yaml`); the form they share is in `invitation-shared.yaml`.
+- **Blueprint:** Authentik settings kept as YAML in `blueprints/` (in git). The worker applies a file as soon as it is created or saved, and re-checks every hour; edits made in the UI to those objects are overwritten. Here blueprints hold the invitation sign-up flows (one per group, plus `noaccess-enrollment` with no group) and their sign-up email, and passkey sign-in ([Passkeys](#passkeys)). A sign-up flow puts new users into one fixed group, so each group you want to *invite* people into has its own small file (`invitation-<group>.yaml`); the form they share is in `invitation-shared.yaml`.
 
 **Add a group** (example `coworkers`):
 1. With invitations: `sed 's/family/coworkers/g' blueprints/invitation-family.yaml > blueprints/invitation-coworkers.yaml`, then commit. The server's checkout is mounted into Authentik, so it applies straight away (no redeploy): **Customization → Blueprints** shows it as successful, and a `coworkers` group and `coworkers-enrollment` flow appear.
@@ -42,6 +42,13 @@ Gates apply to public routes only; the LAN goes straight in. Which apps are gate
 **Remove a group's invitations:** delete its blueprint file, then delete its flow and stages in the UI (removing a file leaves what it created in place).
 
 Emailed resets ("Forgot password?", **Email recovery link**) need a recovery flow, which isn't set up yet: run the blueprint `Example - Recovery with email verification` (**Customization → Blueprints**), then set it as **Recovery flow** under **System → Brands → authentik-default**.
+
+## Passkeys
+Set up in `blueprints/passkeys.yaml` (2026-12-15). Passwords still work; a passkey sign-in skips the password and TOTP steps.
+- **Enrol:** user menu → **Settings → MFA Devices → Enroll → WebAuthn**. Passkeys must be discoverable and ask for a PIN or biometrics, since they replace both factors. A device enrolled before 2026-12-15 may not be discoverable: delete it and enrol again.
+- **Sign in, desktop:** click into the username box and pick the passkey from the browser's offer (autofill).
+- **Sign in, phone:** use the passwordless link under the username box (flow `passkey-login`). Autofill rarely works on phones with a third-party passkey app (Bitwarden in Brave); the link's plain prompt does. The phone needs the passkey app turned on as a provider: Android, **Settings → Passwords, passkeys & accounts**; iPhone, **Settings → General → AutoFill & Passwords**. Bitwarden's own dropdown in the field only fills passwords, never passkeys.
+- Passkeys belong to `auth.<domain>`: they work from the LAN and outside, and break if the hostname changes.
 
 ## Data
 - Database: `authentik_postgres` (Postgres 18 since 2026-10-28), dumped nightly by `scripts/backup-db.sh`. Its files are in `/srv/appdata/authentik/db/18/docker`: from Postgres 18 the image keeps them under `<major>/docker`, so the mount is the parent folder.
