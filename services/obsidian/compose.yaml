@@ -38,7 +38,7 @@ services:
       - proxy
 
   obsidian_couchdb:
-    image: couchdb:3.5.3
+    image: couchdb:3.5.4
     container_name: obsidian_couchdb
     restart: unless-stopped
     # Not labelled homelab.backup.db: CouchDB has no dump tool, and its append-only files are
