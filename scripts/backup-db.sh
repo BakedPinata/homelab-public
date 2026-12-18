@@ -11,7 +11,7 @@ umask 077
 BACKUP_DIR="${BACKUP_DIR:-/srv/backups/db}"
 KEEP_DAYS="${KEEP_DAYS:-14}"
 stamp=$(date +%Y%m%d-%H%M%S)
-SQLITE_IMAGE=keinos/sqlite3:3.54.1   # SQLite apps rarely ship the sqlite3 CLI
+SQLITE_IMAGE=keinos/sqlite3:3.55.0   # SQLite apps rarely ship the sqlite3 CLI
 
 if [[ $# -gt 0 ]]; then containers=("$@"); else
   mapfile -t containers < <(docker ps --filter label=homelab.backup.db=true --format '{{.Names}}' | sort)
