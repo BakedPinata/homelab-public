@@ -61,8 +61,8 @@ services:
       - backend
 
   database:
-    # Postgres 14 with the vector extensions Immich v3.3 expects (19: README#postgres-major-upgrade)
-    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
+    # Postgres 19 with the vector extensions Immich v4 expects (upgraded from 14: README#postgres-major-upgrade)
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0
     container_name: immich_postgres
     restart: unless-stopped
     shm_size: 128mb
