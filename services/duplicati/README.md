@@ -22,6 +22,7 @@ Jobs live in Duplicati's own settings, not in git. Create them in the UI with th
   | Excludes folder | `/source/appdata/grimmory/db/` | live MariaDB (dumped) |
   | Excludes folder | `/source/appdata/immich/db/` | live Postgres (dumped) |
   | Excludes folder | `/source/appdata/immich/model-cache/` | downloaded models, fetched again if lost |
+  | Excludes folder | `/source/appdata/immich/cache/` | downloaded data, fetched again if lost |
   | Excludes expression | `/source/appdata/vaultwarden/db.sqlite3*` | live SQLite and its `-wal`/`-shm` (dumped) |
   | Excludes expression | `/source/appdata/home/homeassistant/home-assistant_v2.db*` | live SQLite (dumped) |
   | Excludes folder | `/source/appdata/duplicati/` | Duplicati's own settings |

@@ -8,12 +8,13 @@ x-immich-env: &immich-env
 
 services:
   immich-server:
-    image: ghcr.io/immich-app/immich-server:v3.4.3
+    image: ghcr.io/immich-app/immich-server:v4.0.0
     container_name: immich_server
     restart: unless-stopped
     environment: *immich-env
     volumes:
       - ${IMMICH_PHOTOS_PATH}:/data   # the database stores paths as /data/library/...
+      - ${APPDATA}/immich/cache:/cache   # v4+: re-downloadable data (reverse geocoding); local disk, rebuilt if lost
       - /etc/localtime:/etc/localtime:ro
     depends_on:
       redis:
@@ -36,7 +37,7 @@ services:
       - proxy
 
   immich-machine-learning:
-    image: ghcr.io/immich-app/immich-machine-learning:v3.4.3
+    image: ghcr.io/immich-app/immich-machine-learning:v4.0.0
     container_name: immich_machine_learning
     restart: unless-stopped
     environment: *immich-env
@@ -60,7 +61,7 @@ services:
       - backend
 
   database:
-    # Postgres 14 with the vector extensions Immich v3.3 expects
+    # Postgres 14 with the vector extensions Immich v3.3 expects (19: README#postgres-major-upgrade)
     image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
     container_name: immich_postgres
     restart: unless-stopped

@@ -25,6 +25,7 @@ Check what the login page offers: `https://immich.<domain>/api/server/features` 
 - NAS `/media/Photos` (mounted as `/data`): `library/` (originals, about 240 GB), `upload/`, `profile/`, plus `thumbs/` and `encoded-video/` (rebuilt from the originals if lost). Protected by NAS snapshots, not `nas-full`.
 - `/srv/appdata/immich/db`: live Postgres. Back up the dump, not these files.
 - `/srv/appdata/immich/model-cache`: machine-learning models, downloaded again if lost.
+- `/srv/appdata/immich/cache`: the server's downloaded data (reverse geocoding), fetched again if lost.
 
 ## Backups
 Two dumps, both nightly:
@@ -45,3 +46,15 @@ Restores into an empty database, on the Immich version the dump was made with (t
 
 ## Upgrades
 Read the release notes for every version in between: Immich flags breaking changes there, and some upgrades must stop at a given version. Then change both Immich tags in `compose.yaml` (and the Postgres image only if the new release's compose file changes it).
+
+**v4 (2026-12):** the phone apps must be v3 or newer. Machine learning downloads new (v2) models on first use. Settings left at their defaults in the database can come back into force: check Administration → Settings after an upgrade.
+
+## Postgres major upgrade
+Immich's `-upgrade` image upgrades the database in place with `pg_upgrade` (14 → 19 in 2026-12). The volume stays mounted at `/var/lib/postgresql/data`: the new cluster goes into `data/19` and the old one moves to `data/14.bak`. On the way it drops the `vchord` extension (only its two indexes depend on it), and Immich rebuilds them when it starts. Do it by hand, with the change uncommitted until it works (deploys refuse meanwhile).
+1. `docker compose stop immich-server immich-machine-learning`, then `scripts/backup-db.sh immich_postgres` and copy `latest.sql.gz` to `pre-pg<new>-<date>.sql.gz`. Count the rows of `asset`, `smart_search` and `face_search`.
+2. Set the database image to `ghcr.io/immich-app/postgres:<new>-vectorchord<x>-upgrade` and `docker compose up -d --wait database`. The log should end with `Major upgrade <old> -> <new> complete`.
+3. `docker compose up -d --wait`. Check the count, then photos, search and people (face and smart search use the rebuilt indexes).
+4. Switch to the same tag without `-upgrade`, `docker compose up -d --wait database`, then commit and push.
+5. Once happy, remove the old cluster through a container: `docker run --rm -v /srv/appdata/immich/db:/d alpine:3.22 rm -rf /d/<old>.bak`.
+
+**Rollback** (before step 5): `docker compose stop`, then in `db/` delete `<new>` and move the contents of `<old>.bak` back up into `db/`. Then `git checkout compose.yaml` and `docker compose up -d --wait`.
