@@ -1,7 +1,7 @@
 # Grimmory ebook library with its own MariaDB.
 services:
   grimmory:
-    image: grimmory/grimmory:v3.6.0
+    image: grimmory/grimmory:v3.7.0
     container_name: grimmory
     restart: unless-stopped
     environment:
