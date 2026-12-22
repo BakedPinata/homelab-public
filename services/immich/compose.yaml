@@ -8,7 +8,7 @@ x-immich-env: &immich-env
 
 services:
   immich-server:
-    image: ghcr.io/immich-app/immich-server:v4.0.0
+    image: ghcr.io/immich-app/immich-server:v4.0.1
     container_name: immich_server
     restart: unless-stopped
     environment: *immich-env
@@ -37,7 +37,7 @@ services:
       - proxy
 
   immich-machine-learning:
-    image: ghcr.io/immich-app/immich-machine-learning:v4.0.0
+    image: ghcr.io/immich-app/immich-machine-learning:v4.0.1
     container_name: immich_machine_learning
     restart: unless-stopped
     environment: *immich-env
